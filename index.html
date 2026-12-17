@@ -75,6 +75,7 @@ select{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid 
 #ocrTxt{white-space:pre-wrap;font-size:.75em;max-height:180px;overflow:auto;background:#0b0c0d;padding:8px;border-radius:8px}
 #btnPrint{margin-bottom:6px}
 #cropDlg{width:560px;max-height:94vh}#cropCv{width:100%;touch-action:none;background:#000;border-radius:8px;display:block}
+#inst{max-width:290px;margin:8px auto}
 fieldset{border:1px solid var(--ln);border-radius:12px;margin:12px 0}legend{color:var(--ac);padding:0 6px}
 </style>
 </head>
@@ -82,6 +83,7 @@ fieldset{border:1px solid var(--ln);border-radius:12px;margin:12px 0}legend{colo
 
 <section id="vLock" class="v">
   <img class="logo" src="icon.svg" alt="Canga Register">
+  <div id="inst" hidden><button id="btnInst">📲 Instalar app</button><p id="instIos" class="mu" hidden>No iPhone: toque em Compartilhar <b>⬆️</b> e depois em <b>Adicionar à Tela de Início</b>.</p></div>
   <p id="lockMsg">Digite seu PIN</p>
   <input id="pin" class="pin" type="password" inputmode="none" readonly maxlength="8" autocomplete="off">
   <div class="kp" id="kp">
@@ -98,6 +100,7 @@ fieldset{border:1px solid var(--ln);border-radius:12px;margin:12px 0}legend{colo
   <div id="menu" style="display:none">
     <button id="btnExp">📤 Exportar backup</button>
     <button id="btnImp">📥 Importar backup</button>
+    <button id="btnInst2" hidden>📲 Instalar app</button>
     <button id="btnAviso">⚖️ Aviso LGPD</button>
     <input type="file" id="fImp" accept="application/json" hidden>
   </div>

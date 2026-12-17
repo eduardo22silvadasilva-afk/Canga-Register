@@ -373,6 +373,23 @@ $('#fImp').onchange = async e => {
   } catch (_) { ask('Importar', 'Arquivo inválido.', 'OK', ''); }
 };
 
+/* ---------- Instalação (PWA) ---------- */
+let instEvt = null;
+const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); instEvt = e;
+  $('#inst').hidden = false; $('#btnInst').hidden = false; $('#btnInst2').hidden = false;
+});
+async function instalar() {
+  if (!instEvt) return;
+  instEvt.prompt(); await instEvt.userChoice; instEvt = null;
+  $('#inst').hidden = true; $('#btnInst2').hidden = true;
+}
+$('#btnInst').onclick = $('#btnInst2').onclick = instalar;
+window.addEventListener('appinstalled', () => { $('#inst').hidden = true; $('#btnInst2').hidden = true; });
+if (ios && !instalado()) { $('#inst').hidden = false; $('#btnInst').hidden = true; $('#instIos').hidden = false; }
+
 /* ---------- Início ---------- */
 (async () => {
   db = await openDB();
