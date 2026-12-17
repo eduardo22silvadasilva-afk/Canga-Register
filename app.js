@@ -1,0 +1,286 @@
+'use strict';
+const $ = s => document.querySelector(s);
+const ST = 'pessoas';
+const CAMPOS = ['nome', 'idade', 'alcunha', 'nasc', 'mae', 'end', 'bairro', 'cidade', 'sexo', 'tat', 'regPris'];
+let db, cur = null, fotos = [], hiddenAt = 0;
+
+/* ---------- Textos LGPD ---------- */
+const LGPD = {
+  inicio: 'Este app armazena dados pessoais de terceiros (incluindo fotos) SOMENTE neste aparelho, para seu uso pessoal.\n\n' +
+    '• Você é o responsável pelo tratamento e pela guarda desses dados.\n' +
+    '• O tratamento para fins de segurança pública segue legislação específica (LGPD, art. 4º, III), mas os princípios de necessidade, segurança e finalidade continuam valendo (art. 4º, §1º).\n' +
+    '• Observe as normas da sua corporação.\n' +
+    '• Não compartilhe dados com pessoas ou canais não autorizados.',
+  compartilhar: 'Você vai compartilhar dados pessoais de terceiros para fora deste aparelho.\n\n' +
+    'Envie apenas a destinatários autorizados e por canal seguro. O compartilhamento indevido pode gerar responsabilização (LGPD, normas internas e legislação penal/administrativa).',
+  exportar: 'O backup contém TODOS os registros e fotos e NÃO é criptografado.\n\n' +
+    'Guarde-o em local seguro e não o envie a terceiros. Qualquer pessoa com o arquivo poderá ler os dados.'
+};
+
+/* ---------- Utilidades ---------- */
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const anos = d => { const n = new Date(d + 'T00:00'), h = new Date(); let a = h.getFullYear() - n.getFullYear(); if (h < new Date(h.getFullYear(), n.getMonth(), n.getDate())) a--; return a; };
+const fotosDe = p => p.fotos || (p.foto ? [p.foto] : []);
+const dBR = d => d ? d.split('-').reverse().join('/') : '';
+function show(id) { document.querySelectorAll('.v').forEach(v => v.classList.toggle('on', v.id === id)); scrollTo(0, 0); }
+
+function ask(tit, msg, ok = 'OK', cancel = 'Cancelar') {
+  return new Promise(res => {
+    const d = $('#dlg');
+    $('#dTit').textContent = tit; $('#dMsg').textContent = msg;
+    $('#dOk').textContent = ok; $('#dNo').textContent = cancel;
+    $('#dNo').style.display = cancel ? '' : 'none';
+    $('#dOk').onclick = () => { d.close(); res(true); };
+    $('#dNo').onclick = () => { d.close(); res(false); };
+    d.oncancel = e => { e.preventDefault(); if (cancel) { d.close(); res(false); } };
+    d.showModal();
+  });
+}
+
+/* ---------- IndexedDB ---------- */
+function openDB() {
+  return new Promise((ok, er) => {
+    const r = indexedDB.open('canga', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(ST, { keyPath: 'id' });
+    r.onsuccess = () => ok(r.result); r.onerror = () => er(r.error);
+  });
+}
+function tx(mode, fn) {
+  return new Promise((ok, er) => {
+    const t = db.transaction(ST, mode), r = fn(t.objectStore(ST));
+    t.oncomplete = () => ok(r && r.result); t.onerror = () => er(t.error);
+  });
+}
+const all = () => tx('readonly', s => s.getAll());
+const get = id => tx('readonly', s => s.get(id));
+const put = p => tx('readwrite', s => s.put(p));
+const del = id => tx('readwrite', s => s.delete(id));
+
+/* ---------- PIN ---------- */
+async function hash(t) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(localStorage.salt + t));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+function lock() {
+  $('#pin').value = '';
+  $('#lockMsg').textContent = localStorage.pin ? 'Digite seu PIN' : 'Crie um PIN de 4 a 8 dígitos';
+  show('vLock');
+}
+$('#btnPin').onclick = async () => {
+  const p = $('#pin').value;
+  if (!/^\d{4,8}$/.test(p)) return ask('PIN', 'Use de 4 a 8 dígitos.', 'OK', '');
+  if (!localStorage.pin) {
+    localStorage.salt = uid();
+    localStorage.pin = await hash(p);
+  } else if (await hash(p) !== localStorage.pin) {
+    $('#pin').value = ''; return ask('PIN', 'PIN incorreto.', 'OK', '');
+  }
+  render(); show('vList');
+};
+$('#kp').onclick = e => {
+  const b = e.target.closest('button'); if (!b || b.id === 'btnPin') return;
+  const p = $('#pin');
+  if (b.dataset.k === 'del') p.value = p.value.slice(0, -1);
+  else if (p.value.length < 8) p.value += b.textContent;
+};
+// Teclado físico também funciona
+document.addEventListener('keydown', e => {
+  if (!$('#vLock').classList.contains('on') || $('#dlg').open) return;
+  if (/^\d$/.test(e.key) && $('#pin').value.length < 8) $('#pin').value += e.key;
+  else if (e.key === 'Backspace') $('#pin').value = $('#pin').value.slice(0, -1);
+  else if (e.key === 'Enter') $('#btnPin').click();
+});
+// Bloqueia ao voltar após 2 min em segundo plano (permite usar a câmera sem perder o formulário)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (hiddenAt && Date.now() - hiddenAt > 120000 && !$('#vLock').classList.contains('on')) lock();
+});
+
+/* ---------- Lista ---------- */
+/* ---------- Consulta ---------- */
+const idadeDe = p => p.nasc ? anos(p.nasc) : (p.idade !== '' && p.idade != null ? +p.idade : null);
+const ultima = p => (p.ocorrencias || []).reduce((m, o) => (o.data || '') > m ? o.data : m, '');
+// todo o texto do registro, para a busca livre
+const texto = p => norm([p.nome, p.alcunha, p.mae, p.end, p.bairro, p.cidade, p.tat, p.regPris,
+  ...(p.ocorrencias || []).flatMap(o => [o.local, o.fato, o.obs, o.natureza])].join(' '));
+function opcoes(sel, vals) {
+  const v = sel.value, u = [...new Set(vals.filter(Boolean).map(x => x.trim()))].sort((a, b) => a.localeCompare(b));
+  sel.innerHTML = '<option value="">Todos</option>' + u.map(x => `<option>${esc(x)}</option>`).join('');
+  sel.value = u.includes(v) ? v : '';
+}
+async function render() {
+  const todos = await all();
+  opcoes($('#fBairro'), todos.map(p => p.bairro)); opcoes($('#fCidade'), todos.map(p => p.cidade));
+  const termos = norm($('#q').value).split(/\s+/).filter(Boolean);
+  const sx = $('#fSexo').value, iMin = $('#fIdMin').value, iMax = $('#fIdMax').value;
+  const bai = $('#fBairro').value, cid = $('#fCidade').value, de = $('#fDe').value, ate = $('#fAte').value;
+  const ps = todos.filter(p => {
+    if (termos.length) { const t = texto(p); if (!termos.every(x => t.includes(x))) return false; }
+    if (sx && p.sexo !== sx) return false;
+    const id = idadeDe(p);
+    if (iMin !== '' && (id == null || id < +iMin)) return false;
+    if (iMax !== '' && (id == null || id > +iMax)) return false;
+    if (bai && (p.bairro || '').trim() !== bai) return false;
+    if (cid && (p.cidade || '').trim() !== cid) return false;
+    if ((de || ate) && !(p.ocorrencias || []).some(o => o.data && (!de || o.data >= de) && (!ate || o.data <= ate))) return false;
+    if ($('#fFoto').checked && !fotosDe(p).length) return false;
+    return true;
+  });
+  const ord = $('#fOrd').value;
+  ps.sort(ord === 'rec' ? (a, b) => ultima(b).localeCompare(ultima(a))
+    : ord === 'qtd' ? (a, b) => (b.ocorrencias || []).length - (a.ocorrencias || []).length
+    : (a, b) => a.nome.localeCompare(b.nome));
+  const filtrando = termos.length || [...document.querySelectorAll('#fil input, #fil select')].some(e => e.type === 'checkbox' ? e.checked : e.value && e.id !== 'fOrd');
+  $('#cnt').textContent = filtrando ? `${ps.length} de ${todos.length} registro(s) encontrados` : `${todos.length} registro(s)`;
+  $('#btnFil').style.background = filtrando && !termos.length ? '#7b7e82' : '';
+  $('#lista').innerHTML = ps.length ? ps.map(p => {
+    const u = ultima(p), n = (p.ocorrencias || []).length;
+    return `
+    <div class="it" data-id="${p.id}">
+      ${fotosDe(p)[0] ? `<img src="${fotosDe(p)[0]}" alt="">` : '<div class="ph"></div>'}
+      <div><b>${esc(p.nome)}</b><small>${[p.alcunha, p.bairro, p.cidade].filter(Boolean).map(esc).join(' · ')}</small>
+      ${u ? `<small><i>Última abordagem: ${dBR(u)}${n > 1 ? ` · ${n} no total` : ''}</i></small>` : ''}</div>
+    </div>`; }).join('') : '<p>Nenhum registro encontrado.</p>';
+}
+$('#q').oninput = render;
+$('#fil').oninput = $('#fil').onchange = render;
+$('#btnFil').onclick = () => { $('#fil').hidden = !$('#fil').hidden; };
+$('#btnLimpa').onclick = () => {
+  document.querySelectorAll('#fil input, #fil select').forEach(e => e.type === 'checkbox' ? e.checked = false : e.value = '');
+  $('#fOrd').value = 'nome'; render();
+};
+$('#lista').onclick = e => { const it = e.target.closest('.it'); if (it) openCard(it.dataset.id); };
+$('#btnMenu').onclick = e => { e.stopPropagation(); const m = $('#menu'); m.style.display = m.style.display ? '' : 'none'; };
+document.addEventListener('click', e => { if (!e.target.closest('#menu')) $('#menu').style.display = 'none'; });
+$('#btnLock').onclick = lock;
+$('#btnAviso').onclick = () => ask('Aviso LGPD', LGPD.inicio, 'OK', '');
+
+/* ---------- Formulário ---------- */
+function compress(file, max = 800, lim = 200000) {
+  return new Promise((ok, er) => {
+    const img = new Image();
+    img.onload = () => {
+      let w = img.width, h = img.height;
+      if (w > max || h > max) { const r = max / Math.max(w, h); w = Math.round(w * r); h = Math.round(h * r); }
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      let q = 0.8, d = c.toDataURL('image/jpeg', q);
+      while (d.length * 0.75 > lim && q > 0.3) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+      URL.revokeObjectURL(img.src); ok(d);
+    };
+    img.onerror = er; img.src = URL.createObjectURL(file);
+  });
+}
+function drawThumbs() {
+  $('#thumbs').innerHTML = fotos.map((f, i) => `<div><img src="${f}" alt=""><b data-i="${i}">×</b></div>`).join('');
+}
+$('#thumbs').onclick = e => { const i = e.target.dataset.i; if (i != null) { fotos.splice(+i, 1); drawThumbs(); } };
+$('#btnCam').onclick = () => $('#fCam').click();
+$('#btnGal').onclick = () => $('#fGal').click();
+async function addFotos(e) {
+  for (const f of e.target.files) fotos.push(await compress(f));
+  e.target.value = ''; drawThumbs();
+}
+$('#fCam').onchange = $('#fGal').onchange = addFotos;
+// Nascimento preenche a idade automaticamente
+$('#frm').nasc.onchange = e => { if (e.target.value) $('#frm').idade.value = anos(e.target.value); };
+function openForm(p) {
+  cur = p || null; fotos = p ? [...fotosDe(p)] : [];
+  const f = $('#frm'); f.reset();
+  $('#fTit').textContent = p ? 'Editar cadastro' : 'Novo cadastro';
+  if (p) CAMPOS.forEach(k => f[k].value = p[k] ?? '');
+  f.oData.value = new Date().toLocaleDateString('sv');
+  drawThumbs();
+  show('vForm');
+}
+$('#btnNovo').onclick = () => openForm();
+$('#fBack').onclick = () => $('#btnCanc').click();
+$('#btnCanc').onclick = () => cur ? openCard(cur.id) : show('vList');
+$('#frm').onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, v = k => f[k].value.trim();
+  const p = cur ? { ...cur } : { id: uid(), criado: new Date().toISOString(), ocorrencias: [] };
+  CAMPOS.forEach(k => p[k] = v(k));
+  p.fotos = fotos; delete p.foto; if (p.nasc) p.idade = String(anos(p.nasc)); p.atualizado = new Date().toISOString();
+  // Data/Local/Anotações formam uma entrada do histórico (data sozinha não conta, pois já vem preenchida)
+  if (v('oLocal') || v('oObs'))
+    p.ocorrencias = [...(p.ocorrencias || []), { data: v('oData'), local: v('oLocal'), fato: v('oObs') }];
+  await put(p); openCard(p.id);
+};
+
+/* ---------- Card de identificação ---------- */
+async function openCard(id) {
+  const p = await get(id); if (!p) return show('vList');
+  cur = p;
+  const oc = [...(p.ocorrencias || [])].sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+  const fs = fotosDe(p);
+  const li = (r, v) => v ? `<p><label>${r}</label><br>${esc(v)}</p>` : '';
+  $('#card').innerHTML = `
+    ${fs[0] ? `<img id="cImg" src="${fs[0]}" alt="Foto">` : ''}
+    ${fs.length > 1 ? `<div class="gal">${fs.map(f => `<img src="${f}" alt="">`).join('')}</div>` : ''}
+    <h2>${esc(p.nome)}</h2>
+    ${p.alcunha ? `<p>Vulgo: <b>${esc(p.alcunha)}</b></p>` : ''}
+    ${li('Nascimento', dBR(p.nasc))}${li('Idade', p.nasc ? anos(p.nasc) + ' anos' : p.idade && p.idade + ' anos')}${li('Mãe', p.mae)}${li('Sexo', { M: 'Masculino', F: 'Feminino' }[p.sexo])}
+    ${li('Endereço', [p.end, p.bairro, p.cidade].filter(Boolean).join(' – '))}
+    ${li('Tatuagens', p.tat)}${li('Nº registro prisional', p.regPris)}
+    <h2>Histórico (${oc.length})</h2>
+    ${oc.map(o => `<div class="oc"><b>${dBR(o.data) || 's/ data'}</b>${o.local ? ' · ' + esc(o.local) : ''}${(o.fato || o.obs) ? '<br>' + esc(o.fato || o.obs) : ''}</div>`).join('') || '<p>Sem ocorrências.</p>'}`;
+  show('vCard');
+}
+$('#card').onclick = e => { if (e.target.closest('.gal') && e.target.tagName === 'IMG') $('#cImg').src = e.target.src; };
+$('#cVolta').onclick = () => { render(); show('vList'); };
+$('#cEdit').onclick = () => openForm(cur);
+$('#cDel').onclick = async () => {
+  if (await ask('Excluir', `Excluir definitivamente o registro de ${cur.nome}? Não pode ser desfeito.`, 'Excluir')) {
+    await del(cur.id); render(); show('vList');
+  }
+};
+$('#cShare').onclick = async () => {
+  if (!await ask('⚠️ Aviso LGPD', LGPD.compartilhar, 'Compartilhar mesmo assim')) return;
+  const p = cur;
+  const txt = [`${p.nome}${p.alcunha ? ' (' + p.alcunha + ')' : ''}`, p.nasc && 'Nasc.: ' + dBR(p.nasc), p.idade && 'Idade: ' + p.idade, p.mae && 'Mãe: ' + p.mae, p.sexo && 'Sexo: ' + p.sexo, [p.end, p.bairro, p.cidade].filter(Boolean).join(' – '), p.tat && 'Tatuagens: ' + p.tat, p.regPris && 'Reg. prisional: ' + p.regPris]
+    .filter(Boolean).join('\n');
+  const data = { title: p.nome, text: txt };
+  if (fotosDe(p)[0]) {
+    const file = new File([await (await fetch(fotosDe(p)[0])).blob()], 'foto.jpg', { type: 'image/jpeg' });
+    if (navigator.canShare?.({ files: [file] })) data.files = [file];
+  }
+  try {
+    if (navigator.share) await navigator.share(data);
+    else { await navigator.clipboard.writeText(txt); ask('Copiado', 'Dados copiados para a área de transferência.', 'OK', ''); }
+  } catch (_) { /* cancelado pelo usuário */ }
+};
+
+/* ---------- Backup ---------- */
+$('#btnExp').onclick = async () => {
+  if (!await ask('⚠️ Aviso LGPD', LGPD.exportar, 'Exportar mesmo assim')) return;
+  const b = new Blob([JSON.stringify({ app: 'canga', v: 1, data: await all() })], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = `canga-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('#btnImp').onclick = () => $('#fImp').click();
+$('#fImp').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    if (j.app !== 'canga' || !Array.isArray(j.data)) throw 0;
+    if (!await ask('Importar', `Importar ${j.data.length} registro(s)? Registros com o mesmo ID serão substituídos.`, 'Importar')) return;
+    for (const p of j.data) if (p.id && p.nome) await put(p);
+    render(); ask('Importar', 'Importação concluída.', 'OK', '');
+  } catch (_) { ask('Importar', 'Arquivo inválido.', 'OK', ''); }
+};
+
+/* ---------- Início ---------- */
+(async () => {
+  db = await openDB();
+  navigator.storage?.persist?.();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (!localStorage.lgpdOk) {
+    await ask('Aviso LGPD', LGPD.inicio, 'Li e concordo', '');
+    localStorage.lgpdOk = new Date().toISOString();
+  }
+  lock();
+})();

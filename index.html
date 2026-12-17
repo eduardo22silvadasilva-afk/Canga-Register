@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#141618">
+<title>Canga Register</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+@font-face{font-family:Stencil;src:url(stencil.woff2) format('woff2');font-display:swap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#141618;--sf:#23262a;--ln:#3b3f45;--tx:#e9ebed;--mu:#9aa0a6;--ac:#eceeef;--dg:#dc2626;
+ --camo:url(camo.svg);--stitch:2px dashed rgba(236,238,239,.55)}
+body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+.v{display:none;padding:0 12px 104px;max-width:600px;margin:auto}.v.on{display:block}
+h1,h2,legend,button,.it b{font-family:Stencil,Impact,sans-serif;letter-spacing:.04em}
+h1,h2{margin:.3em 0;color:var(--ac);font-weight:400}h1{font-size:1.25em}h2{font-size:1.15em}
+/* barras camufladas */
+.top,.bar{background:linear-gradient(#141618b3,#141618b3),var(--camo)}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:4px;margin:0 -12px 10px;padding:8px;border-bottom:3px solid #0b0c0d;box-shadow:0 2px 0 #3b3f45}
+.top h1,.top h2{flex:1;margin:0;font-size:1.2em;text-shadow:0 2px 0 #000}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:3px solid #0b0c0d;box-shadow:0 -2px 0 #3b3f45}
+.bar>*{flex:1;margin:0}.bar .w2{flex:2}
+input,textarea{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid var(--ln);background:var(--sf);color:inherit;margin:4px 0}
+input:focus,textarea:focus{outline:2px solid var(--ac);border-color:transparent}
+/* botões estilo patch: camuflado, borda escura e costura tracejada */
+button{position:relative;font-size:1em;font-weight:400;text-transform:uppercase;min-height:52px;padding:10px 16px;width:100%;margin:5px 0;cursor:pointer;
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#fff;text-shadow:0 1px 2px #000;
+ background:linear-gradient(#ffffff14,#00000040),var(--camo);background-size:auto,120px;
+ border:2px solid #0b0c0d;border-radius:12px;box-shadow:inset 0 0 0 1px #ffffff26,0 3px 0 #0b0c0d,0 5px 10px #0006;transition:transform .08s,box-shadow .08s,filter .15s}
+button::after{content:'';position:absolute;inset:4px;border:var(--stitch);border-radius:8px;pointer-events:none}
+button:active{transform:translateY(3px);box-shadow:inset 0 0 0 1px #ffffff26,0 0 0 #0b0c0d}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.s{background:linear-gradient(#2c3035,#1f2226);text-shadow:none}
+button.s::after{border-color:#ffffff2e}
+button.d{background:linear-gradient(#8f1d1d,#5c1111)}button.d::after{border-color:#fca5a580}
+button.ic{width:46px;min-height:46px;flex:none;padding:0;margin:0;font-size:1.3em;border-radius:10px;background:#0b0c0d80;box-shadow:none;border:1px solid #ffffff2e}
+button.ic::after{display:none}button.ic:active{transform:scale(.92)}
+.row{display:flex;gap:10px}.row>*{flex:1}label{font-size:.8em;color:var(--mu)}
+.fab{position:fixed;right:20px;bottom:24px;width:68px;height:68px;min-height:0;padding:0;border-radius:50%;font-size:2.2em;z-index:6;box-shadow:0 4px 0 #0b0c0d,0 8px 20px #000a}
+.fab::after{border-radius:50%;inset:5px}
+.bar.ico button{flex-direction:column;gap:2px;font-size:.66em;letter-spacing:0;min-height:62px;padding:6px}
+.bar.ico button span{font-size:1.7em;text-shadow:none}
+#menu{position:absolute;right:8px;top:62px;z-index:7;background:var(--sf);border:2px solid #0b0c0d;border-radius:12px;padding:8px;min-width:240px;box-shadow:0 10px 30px #000c}
+#menu button{justify-content:flex-start;background:linear-gradient(#2c3035,#1f2226);text-shadow:none}
+.it{display:flex;gap:12px;align-items:center;padding:10px;margin:8px 0;background:var(--sf);border:1px solid var(--ln);border-left:5px solid #7b7e82;border-radius:12px;cursor:pointer}
+.it:active{filter:brightness(1.2)}.it::after{content:'›';margin-left:auto;color:var(--mu);font-size:1.5em}
+.it img,.ph{width:52px;height:52px;border-radius:50%;object-fit:cover;background:var(--camo);border:2px solid #0b0c0d;flex:none}
+.it b{display:block;font-weight:400;font-size:1.05em}.it small{color:var(--mu);display:block}
+.card{background:var(--sf);border-radius:14px;padding:12px;border:2px solid #0b0c0d;outline:var(--stitch);outline-offset:-7px}
+.card img{width:100%;max-height:340px;object-fit:contain;border-radius:10px;background:#000}
+.card p{margin:4px 0}.oc{border-top:1px solid var(--ln);padding:6px 0;font-size:.9em}
+#thumbs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0}#thumbs div{position:relative}#thumbs img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:2px solid #0b0c0d}
+#thumbs b{position:absolute;top:-6px;right:-6px;background:var(--dg);color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;cursor:pointer}
+.ft button{flex-direction:column;gap:2px;min-height:84px}.ft button span{font-size:1.8em;text-shadow:none}
+.gal{display:flex;gap:6px;overflow-x:auto;margin-top:6px}.card .gal img{width:64px;height:64px;object-fit:cover;flex:none;cursor:pointer}
+dialog{background:var(--sf);color:inherit;border:2px solid #0b0c0d;outline:var(--stitch);outline-offset:-8px;border-radius:14px;max-width:92vw;padding:18px}
+dialog::backdrop{background:#000b}dialog p{white-space:pre-line}
+#vLock.on{min-height:100vh;text-align:center;padding-top:6vh;background:radial-gradient(#141618d9,#141618),var(--camo)}
+#vLock{max-width:none}.logo{width:140px;height:140px;filter:drop-shadow(0 6px 12px #000)}
+.mk{height:38px;vertical-align:middle}.top h1 small{font-size:.55em;letter-spacing:.25em;color:var(--mu);margin-left:8px;vertical-align:middle}
+.pin{font-size:2em;text-align:center;letter-spacing:.5em;max-width:290px;background:#0b0c0dcc}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:290px;margin:14px auto}
+.kp button{min-height:0;font-size:1.6em;border-radius:50%;aspect-ratio:1;margin:0;padding:0}
+.kp button::after{border-radius:50%}
+#btnPin{font-size:2em;font-family:system-ui;font-weight:700}
+.sx label{font-size:1em;color:inherit;display:flex;align-items:center;gap:8px;padding:12px;background:var(--sf);border:1px solid var(--ln);border-radius:10px}.sx input{width:auto;margin:0;accent-color:#a9acaf}
+select{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid var(--ln);background:var(--sf);color:inherit;margin:4px 0}
+.sb{align-items:center}.sb input{flex:1}#fil{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:8px 10px;margin:4px 0}
+#cnt{color:var(--mu);font-size:.85em;margin:6px 2px}.it small i{font-style:normal;color:#c9cdd1}
+fieldset{border:1px solid var(--ln);border-radius:12px;margin:12px 0}legend{color:var(--ac);padding:0 6px}
+</style>
+</head>
+<body>
+
+<section id="vLock" class="v">
+  <img class="logo" src="icon.svg" alt="Canga Register">
+  <p id="lockMsg">Digite seu PIN</p>
+  <input id="pin" class="pin" type="password" inputmode="none" readonly maxlength="8" autocomplete="off">
+  <div class="kp" id="kp">
+    <button class="s">1</button><button class="s">2</button><button class="s">3</button>
+    <button class="s">4</button><button class="s">5</button><button class="s">6</button>
+    <button class="s">7</button><button class="s">8</button><button class="s">9</button>
+    <button class="s" data-k="del" aria-label="Apagar">⌫</button><button class="s">0</button><button id="btnPin" aria-label="Entrar">✓</button>
+  </div>
+</section>
+
+<section id="vList" class="v">
+  <div class="top"><h1><img src="mark.svg" alt="Canga" class="mk"><small>REGISTER</small></h1>
+    <button class="ic" id="btnLock" aria-label="Bloquear">🔒</button><button class="ic" id="btnMenu" aria-label="Menu">☰</button></div>
+  <div id="menu" style="display:none">
+    <button id="btnExp">📤 Exportar backup</button>
+    <button id="btnImp">📥 Importar backup</button>
+    <button id="btnAviso">⚖️ Aviso LGPD</button>
+    <input type="file" id="fImp" accept="application/json" hidden>
+  </div>
+  <div class="row sb"><input id="q" type="search" placeholder="Buscar em tudo (nome, tatuagem, local...)"><button class="ic" id="btnFil" aria-label="Filtros">⚙️</button></div>
+  <div id="fil" hidden>
+    <div class="row"><div><label>Sexo</label><select id="fSexo"><option value="">Todos</option><option value="M">Masc</option><option value="F">Fem</option></select></div>
+      <div><label>Idade de</label><input id="fIdMin" type="number" inputmode="numeric" min="0"></div><div><label>até</label><input id="fIdMax" type="number" inputmode="numeric" min="0"></div></div>
+    <div class="row"><div><label>Bairro</label><select id="fBairro"></select></div><div><label>Cidade</label><select id="fCidade"></select></div></div>
+    <div class="row"><div><label>Abordado de</label><input id="fDe" type="date"></div><div><label>até</label><input id="fAte" type="date"></div></div>
+    <div class="row"><div><label>Ordenar por</label><select id="fOrd"><option value="nome">Nome (A-Z)</option><option value="rec">Abordagem mais recente</option><option value="qtd">Mais abordagens</option></select></div>
+      <div class="sx" style="align-self:end"><label><input type="checkbox" id="fFoto"> Só com foto</label></div></div>
+    <button class="s" id="btnLimpa">Limpar filtros</button>
+  </div>
+  <p id="cnt"></p>
+  <button id="btnNovo" class="fab" aria-label="Novo cadastro">+</button>
+  <div id="lista"></div>
+</section>
+
+<section id="vForm" class="v">
+  <div class="top"><button type="button" class="ic" id="fBack" aria-label="Voltar">←</button><h2 id="fTit">Novo cadastro</h2></div>
+  <form id="frm">
+    <div class="row"><div><label>Data</label><input name="oData" type="date"></div><div><label>Local</label><input name="oLocal"></div></div>
+    <fieldset><legend>1 - Identificação</legend>
+      <label>Fotos (a 1ª é a principal; toque no × para remover)</label>
+      <div id="thumbs"></div>
+      <div class="row ft"><button type="button" id="btnCam"><span>📷</span>Câmera</button><button type="button" id="btnGal"><span>🖼️</span>Galeria</button></div>
+      <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+      <input type="file" id="fGal" accept="image/*" multiple hidden>
+      <label>Nome*</label><input name="nome" required>
+      <div class="row"><div style="flex:0 0 30%"><label>Idade</label><input name="idade" type="number" min="0" max="120" inputmode="numeric"></div><div><label>Vulgo</label><input name="alcunha"></div></div>
+      <div class="row"><div><label>Nascimento</label><input name="nasc" type="date"></div><div></div></div>
+      <label>Nome da mãe</label><input name="mae">
+      <label>Endereço</label><input name="end">
+      <div class="row"><div><label>Bairro</label><input name="bairro"></div><div><label>Cidade</label><input name="cidade"></div></div>
+    </fieldset>
+    <fieldset><legend>2 - Especificidades</legend>
+      <label>Sexo</label>
+      <div class="row sx"><label><input type="radio" name="sexo" value="M"> Masc</label><label><input type="radio" name="sexo" value="F"> Fem</label></div>
+      <label>Tatuagens</label><textarea name="tat" rows="2" placeholder="Local e descrição"></textarea>
+      <label>Anotações sobre o fato</label><textarea name="oObs" rows="3"></textarea>
+    </fieldset>
+    <fieldset><legend>3 - Registro prisional</legend>
+      <label>Nº de registro prisional</label><input name="regPris" inputmode="numeric">
+    </fieldset>
+    <div class="bar"><button type="button" class="s" id="btnCanc">Cancelar</button><button class="w2" id="btnSalvar">💾 Salvar</button></div>
+  </form>
+</section>
+
+<section id="vCard" class="v">
+  <div class="top"><button class="ic" id="cVolta" aria-label="Voltar">←</button><h2>Identificação</h2></div>
+  <div class="card" id="card"></div>
+  <div class="bar ico"><button id="cEdit"><span>✏️</span>Editar</button><button id="cShare"><span>📤</span>Compartilhar</button><button class="d" id="cDel"><span>🗑️</span>Excluir</button></div>
+</section>
+
+<dialog id="dlg"><h2 id="dTit"></h2><p id="dMsg"></p>
+  <div class="row"><button class="s" id="dNo">Cancelar</button><button id="dOk">OK</button></div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
