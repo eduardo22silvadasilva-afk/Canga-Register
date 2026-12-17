@@ -5,12 +5,21 @@ const CAMPOS = ['nome', 'idade', 'alcunha', 'nasc', 'mae', 'end', 'bairro', 'cid
 let db, cur = null, fotos = [], hiddenAt = 0;
 
 /* ---------- Textos LGPD ---------- */
+const TERMOS_V = '2';
 const LGPD = {
   inicio: 'Este app armazena dados pessoais de terceiros (incluindo fotos) SOMENTE neste aparelho, para seu uso pessoal.\n\n' +
     '• Você é o responsável pelo tratamento e pela guarda desses dados.\n' +
     '• O tratamento para fins de segurança pública segue legislação específica (LGPD, art. 4º, III), mas os princípios de necessidade, segurança e finalidade continuam valendo (art. 4º, §1º).\n' +
     '• Observe as normas da sua corporação.\n' +
-    '• Não compartilhe dados com pessoas ou canais não autorizados.',
+    '• Não compartilhe dados com pessoas ou canais não autorizados.\n\n' +
+    'LEITURA DE PRINTS\n' +
+    '• O texto e a foto dos prints são lidos no próprio aparelho; nenhuma imagem é enviada para a internet.\n' +
+    '• O print não é guardado: só ficam salvos os campos que você conferir e aplicar (e a foto, se você recortar).\n' +
+    '• Use apenas prints obtidos de forma lícita e no exercício da função. Confira os dados antes de salvar: a leitura automática pode errar.',
+  print: 'Antes de ler o print, lembre que:\n\n' +
+    '• A leitura é feita só neste aparelho; nada é enviado para a internet.\n' +
+    '• O print não fica salvo no app: apenas os campos que você conferir e aplicar.\n' +
+    '• Use somente prints obtidos de forma lícita, no exercício da função, e confira tudo antes de salvar.',
   compartilhar: 'Você vai compartilhar dados pessoais de terceiros para fora deste aparelho.\n\n' +
     'Envie apenas a destinatários autorizados e por canal seguro. O compartilhamento indevido pode gerar responsabilização (LGPD, normas internas e legislação penal/administrativa).',
   exportar: 'O backup contém TODOS os registros e fotos e NÃO é criptografado.\n\n' +
@@ -214,7 +223,13 @@ $('#frm').onsubmit = async e => {
 let printFile = null, ocrTexto = '';
 const ROTULOS = { nome: 'Nome', alcunha: 'Vulgo', nasc: 'Nascimento', idade: 'Idade', mae: 'Mãe', end: 'Endereço',
   bairro: 'Bairro', cidade: 'Cidade', sexo: 'Sexo', tat: 'Tatuagens', regPris: 'Nº prisional' };
-$('#btnPrint').onclick = () => $('#fPrint').click();
+$('#btnPrint').onclick = async () => {
+  if (localStorage.printOk !== TERMOS_V) {
+    if (!await ask('📄 Leitura de prints', LGPD.print, 'Entendi', 'Cancelar')) return;
+    localStorage.printOk = TERMOS_V;
+  }
+  $('#fPrint').click();
+};
 $('#ocrNo').onclick = () => $('#ocrDlg').close();
 $('#fPrint').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -363,9 +378,10 @@ $('#fImp').onchange = async e => {
   db = await openDB();
   navigator.storage?.persist?.();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  if (!localStorage.lgpdOk) {
-    await ask('Aviso LGPD', LGPD.inicio, 'Li e concordo', '');
-    localStorage.lgpdOk = new Date().toISOString();
+  // TERMOS_V sobe quando os termos mudam: quem aceitou uma versão anterior lê e aceita de novo.
+  if (localStorage.lgpdV !== TERMOS_V) {
+    await ask(localStorage.lgpdOk ? 'Termos de uso atualizados' : 'Termos de uso (LGPD)', LGPD.inicio, 'Li e concordo', '');
+    localStorage.lgpdOk = new Date().toISOString(); localStorage.lgpdV = TERMOS_V;
   }
   lock();
 })();
