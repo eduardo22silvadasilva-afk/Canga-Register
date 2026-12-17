@@ -377,18 +377,24 @@ $('#fImp').onchange = async e => {
 let instEvt = null;
 const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-window.addEventListener('beforeinstallprompt', e => {
-  e.preventDefault(); instEvt = e;
-  $('#inst').hidden = false; $('#btnInst').hidden = false; $('#btnInst2').hidden = false;
-});
+const android = /android/i.test(navigator.userAgent);
+if (!instalado()) { $('#inst').hidden = false; $('#btnInst2').hidden = false; }
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEvt = e; });
 async function instalar() {
-  if (!instEvt) return;
-  instEvt.prompt(); await instEvt.userChoice; instEvt = null;
-  $('#inst').hidden = true; $('#btnInst2').hidden = true;
+  if (instEvt) {
+    instEvt.prompt(); const r = await instEvt.userChoice; instEvt = null;
+    if (r.outcome === 'accepted') { $('#inst').hidden = true; $('#btnInst2').hidden = true; }
+    return;
+  }
+  // Navegador não ofereceu a instalação automática: mostra o passo a passo.
+  ask('📲 Instalar app', ios
+    ? 'No iPhone, abra este link no Safari e:\n\n1. Toque em Compartilhar (quadrado com a seta ⬆️)\n2. Role e toque em "Adicionar à Tela de Início"\n3. Toque em "Adicionar"'
+    : android
+    ? 'No Chrome do Android:\n\n1. Toque no menu ⋮ (canto superior direito)\n2. Toque em "Instalar app" ou "Adicionar à tela inicial"\n3. Confirme em "Instalar"\n\nSe abriu pelo WhatsApp, toque em ⋮ e em "Abrir no Chrome" antes.'
+    : 'No computador (Chrome ou Edge): clique no ícone de instalar na barra de endereço (monitor com seta) ou no menu ⋮ > "Instalar Canga Register".\n\nPara usar no celular, abra este mesmo link no celular.', 'OK', '');
 }
 $('#btnInst').onclick = $('#btnInst2').onclick = instalar;
 window.addEventListener('appinstalled', () => { $('#inst').hidden = true; $('#btnInst2').hidden = true; });
-if (ios && !instalado()) { $('#inst').hidden = false; $('#btnInst').hidden = true; $('#instIos').hidden = false; }
 
 /* ---------- Início ---------- */
 (async () => {
