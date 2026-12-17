@@ -210,6 +210,48 @@ $('#frm').onsubmit = async e => {
   await put(p); openCard(p.id);
 };
 
+/* ---------- Preencher com print (OCR local) ---------- */
+const ROTULOS = { nome: 'Nome', alcunha: 'Vulgo', nasc: 'Nascimento', idade: 'Idade', mae: 'Mãe', end: 'Endereço',
+  bairro: 'Bairro', cidade: 'Cidade', sexo: 'Sexo', tat: 'Tatuagens', regPris: 'Nº prisional' };
+$('#btnPrint').onclick = () => $('#fPrint').click();
+$('#ocrNo').onclick = () => $('#ocrDlg').close();
+$('#fPrint').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const d = $('#ocrDlg');
+  $('#ocrImg').src = URL.createObjectURL(f);
+  $('#ocrSt').hidden = false; $('#ocrRes').hidden = true; $('#ocrOk').disabled = true;
+  $('#ocrMsg').textContent = 'Carregando o leitor (na 1ª vez baixa ~5 MB e depois funciona offline)…';
+  $('#ocrBar').removeAttribute('value');
+  d.showModal();
+  try {
+    const txt = await OCR.ler(f, m => {
+      if (m.status === 'recognizing text') { $('#ocrMsg').textContent = 'Lendo o texto…'; $('#ocrBar').value = m.progress; }
+    });
+    if (!d.open) return;
+    const r = OCR.interpreta(txt);
+    $('#ocrTxt').textContent = txt.trim() || '(nenhum texto encontrado)';
+    const ks = Object.keys(ROTULOS).filter(k => r[k]);
+    $('#ocrCampos').innerHTML = ks.length ? ks.map(k => `<div class="oc-f"><input type="checkbox" data-k="${k}" checked>
+      <label>${ROTULOS[k]}</label><input data-v="${k}" value="${esc(r[k])}" ${k === 'nasc' ? 'type="date"' : ''}></div>`).join('')
+      : '<p>Não encontrei campos com rótulo (ex.: "Nome:", "Mãe:"). Veja o texto lido abaixo e copie o que precisar.</p>';
+    $('#ocrSt').hidden = true; $('#ocrRes').hidden = false; $('#ocrOk').disabled = !ks.length;
+  } catch (err) {
+    $('#ocrMsg').textContent = 'Não foi possível ler o print. Na primeira vez é preciso estar com internet.';
+  }
+};
+$('#ocrOk').onclick = () => {
+  const f = $('#frm');
+  document.querySelectorAll('#ocrCampos [data-k]').forEach(c => {
+    if (!c.checked) return;
+    const k = c.dataset.k, v = $(`#ocrCampos [data-v="${k}"]`).value.trim();
+    if (!v) return;
+    if (k === 'sexo') { const r = f.querySelector(`[name=sexo][value="${v.toUpperCase()[0]}"]`); if (r) r.checked = true; }
+    else f[k].value = v;
+  });
+  if (f.nasc.value) f.idade.value = anos(f.nasc.value);
+  $('#ocrDlg').close();
+};
+
 /* ---------- Card de identificação ---------- */
 async function openCard(id) {
   const p = await get(id); if (!p) return show('vList');

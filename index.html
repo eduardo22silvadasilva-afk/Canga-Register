@@ -69,6 +69,11 @@ dialog::backdrop{background:#000b}dialog p{white-space:pre-line}
 select{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid var(--ln);background:var(--sf);color:inherit;margin:4px 0}
 .sb{align-items:center}.sb input{flex:1}#fil{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:8px 10px;margin:4px 0}
 #cnt{color:var(--mu);font-size:.85em;margin:6px 2px}.it small i{font-style:normal;color:#c9cdd1}
+#ocrDlg{width:560px;max-height:92vh}#ocrDlg>.row{position:sticky;bottom:-18px;background:var(--sf);padding:8px 0 4px;margin-bottom:-6px}#ocrImg{width:100%;max-height:160px;object-fit:contain;background:#000;border-radius:8px}
+#ocrBar{width:100%;accent-color:#a9acaf}.mu{color:var(--mu);font-size:.85em}
+.oc-f{display:flex;align-items:center;gap:8px}.oc-f input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:#a9acaf}.oc-f label{width:78px;flex:none}
+#ocrTxt{white-space:pre-wrap;font-size:.75em;max-height:180px;overflow:auto;background:#0b0c0d;padding:8px;border-radius:8px}
+#btnPrint{margin-bottom:6px}
 fieldset{border:1px solid var(--ln);border-radius:12px;margin:12px 0}legend{color:var(--ac);padding:0 6px}
 </style>
 </head>
@@ -112,6 +117,8 @@ fieldset{border:1px solid var(--ln);border-radius:12px;margin:12px 0}legend{colo
 
 <section id="vForm" class="v">
   <div class="top"><button type="button" class="ic" id="fBack" aria-label="Voltar">←</button><h2 id="fTit">Novo cadastro</h2></div>
+  <button type="button" id="btnPrint"><span>📄</span>Preencher com print</button>
+  <input type="file" id="fPrint" accept="image/*" hidden>
   <form id="frm">
     <div class="row"><div><label>Data</label><input name="oData" type="date"></div><div><label>Local</label><input name="oLocal"></div></div>
     <fieldset><legend>1 - Identificação</legend>
@@ -146,10 +153,23 @@ fieldset{border:1px solid var(--ln);border-radius:12px;margin:12px 0}legend{colo
   <div class="bar ico"><button id="cEdit"><span>✏️</span>Editar</button><button id="cShare"><span>📤</span>Compartilhar</button><button class="d" id="cDel"><span>🗑️</span>Excluir</button></div>
 </section>
 
+<dialog id="ocrDlg">
+  <h2>📄 Leitura do print</h2>
+  <img id="ocrImg" alt="">
+  <div id="ocrSt"><p id="ocrMsg">Preparando…</p><progress id="ocrBar" max="1"></progress></div>
+  <div id="ocrRes" hidden>
+    <p class="mu">Confira e corrija antes de aplicar. Desmarque o que não quiser usar.</p>
+    <div id="ocrCampos"></div>
+    <details><summary>Ver texto lido</summary><pre id="ocrTxt"></pre></details>
+  </div>
+  <div class="row"><button class="s" id="ocrNo">Cancelar</button><button id="ocrOk" disabled>Aplicar</button></div>
+</dialog>
+
 <dialog id="dlg"><h2 id="dTit"></h2><p id="dMsg"></p>
   <div class="row"><button class="s" id="dNo">Cancelar</button><button id="dOk">OK</button></div>
 </dialog>
 
+<script src="ocr.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
