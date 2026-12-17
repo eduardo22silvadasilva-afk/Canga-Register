@@ -74,6 +74,7 @@ select{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid 
 .oc-f{display:flex;align-items:center;gap:8px}.oc-f input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:#a9acaf}.oc-f label{width:78px;flex:none}
 #ocrTxt{white-space:pre-wrap;font-size:.75em;max-height:180px;overflow:auto;background:#0b0c0d;padding:8px;border-radius:8px}
 #btnPrint{margin-bottom:6px}
+#cropDlg{width:560px;max-height:94vh}#cropCv{width:100%;touch-action:none;background:#000;border-radius:8px;display:block}
 fieldset{border:1px solid var(--ln);border-radius:12px;margin:12px 0}legend{color:var(--ac);padding:0 6px}
 </style>
 </head>
@@ -160,9 +161,18 @@ fieldset{border:1px solid var(--ln);border-radius:12px;margin:12px 0}legend{colo
   <div id="ocrRes" hidden>
     <p class="mu">Confira e corrija antes de aplicar. Desmarque o que não quiser usar.</p>
     <div id="ocrCampos"></div>
+    <div class="sx"><label><input type="checkbox" id="ocrNota"> Copiar o texto lido para "Anotações sobre o fato"</label></div>
+    <button type="button" class="s" id="btnCrop">✂️ Recortar foto da pessoa do print</button>
     <details><summary>Ver texto lido</summary><pre id="ocrTxt"></pre></details>
   </div>
   <div class="row"><button class="s" id="ocrNo">Cancelar</button><button id="ocrOk" disabled>Aplicar</button></div>
+</dialog>
+
+<dialog id="cropDlg">
+  <h2>✂️ Recortar foto</h2>
+  <p class="mu">Arraste o dedo sobre a foto da pessoa para marcar o recorte.</p>
+  <canvas id="cropCv"></canvas>
+  <div class="row"><button class="s" id="cropNo">Cancelar</button><button id="cropOk" disabled>Usar recorte</button></div>
 </dialog>
 
 <dialog id="dlg"><h2 id="dTit"></h2><p id="dMsg"></p>

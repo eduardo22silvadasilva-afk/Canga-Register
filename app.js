@@ -211,13 +211,14 @@ $('#frm').onsubmit = async e => {
 };
 
 /* ---------- Preencher com print (OCR local) ---------- */
+let printFile = null, ocrTexto = '';
 const ROTULOS = { nome: 'Nome', alcunha: 'Vulgo', nasc: 'Nascimento', idade: 'Idade', mae: 'Mãe', end: 'Endereço',
   bairro: 'Bairro', cidade: 'Cidade', sexo: 'Sexo', tat: 'Tatuagens', regPris: 'Nº prisional' };
 $('#btnPrint').onclick = () => $('#fPrint').click();
 $('#ocrNo').onclick = () => $('#ocrDlg').close();
 $('#fPrint').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  const d = $('#ocrDlg');
+  const d = $('#ocrDlg'); printFile = f; $('#ocrNota').checked = false; $('#btnCrop').textContent = '✂️ Recortar foto da pessoa do print';
   $('#ocrImg').src = URL.createObjectURL(f);
   $('#ocrSt').hidden = false; $('#ocrRes').hidden = true; $('#ocrOk').disabled = true;
   $('#ocrMsg').textContent = 'Carregando o leitor (na 1ª vez baixa ~5 MB e depois funciona offline)…';
@@ -234,7 +235,9 @@ $('#fPrint').onchange = async e => {
     $('#ocrCampos').innerHTML = ks.length ? ks.map(k => `<div class="oc-f"><input type="checkbox" data-k="${k}" checked>
       <label>${ROTULOS[k]}</label><input data-v="${k}" value="${esc(r[k])}" ${k === 'nasc' ? 'type="date"' : ''}></div>`).join('')
       : '<p>Não encontrei campos com rótulo (ex.: "Nome:", "Mãe:"). Veja o texto lido abaixo e copie o que precisar.</p>';
-    $('#ocrSt').hidden = true; $('#ocrRes').hidden = false; $('#ocrOk').disabled = !ks.length;
+    ocrTexto = r._texto || '';
+    $('#ocrNota').checked = ks.length < 3 && !!ocrTexto;
+    $('#ocrSt').hidden = true; $('#ocrRes').hidden = false; $('#ocrOk').disabled = false;
   } catch (err) {
     $('#ocrMsg').textContent = 'Não foi possível ler o print. Na primeira vez é preciso estar com internet.';
   }
@@ -249,7 +252,47 @@ $('#ocrOk').onclick = () => {
     else f[k].value = v;
   });
   if (f.nasc.value) f.idade.value = anos(f.nasc.value);
+  if ($('#ocrNota').checked && ocrTexto) f.oObs.value = (f.oObs.value ? f.oObs.value + '\n' : '') + ocrTexto;
   $('#ocrDlg').close();
+};
+
+/* ---------- Recortar a foto da pessoa a partir do print ---------- */
+let cropImg = null, sel = null;
+$('#btnCrop').onclick = () => {
+  if (!printFile) return;
+  const img = new Image();
+  img.onload = () => {
+    cropImg = img; sel = null; $('#cropOk').disabled = true;
+    const cv = $('#cropCv'); cv.width = img.width; cv.height = img.height; drawCrop();
+    $('#cropDlg').showModal();
+  };
+  img.src = URL.createObjectURL(printFile);
+};
+function drawCrop() {
+  const cv = $('#cropCv'), g = cv.getContext('2d');
+  g.drawImage(cropImg, 0, 0);
+  if (!sel) return;
+  const x = Math.min(sel.x0, sel.x1), y = Math.min(sel.y0, sel.y1), w = Math.abs(sel.x1 - sel.x0), h = Math.abs(sel.y1 - sel.y0);
+  g.fillStyle = '#000a'; g.beginPath(); g.rect(0, 0, cv.width, cv.height); g.rect(x, y, w, h); g.fill('evenodd');
+  g.strokeStyle = '#fff'; g.lineWidth = Math.max(2, cv.width / 200); g.setLineDash([10, 6]); g.strokeRect(x, y, w, h);
+}
+const pos = e => { const cv = $('#cropCv'), r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; };
+$('#cropCv').onpointerdown = e => { const p = pos(e); sel = { x0: p.x, y0: p.y, x1: p.x, y1: p.y, on: true }; e.target.setPointerCapture(e.pointerId); };
+$('#cropCv').onpointermove = e => { if (!sel?.on) return; const p = pos(e); sel.x1 = p.x; sel.y1 = p.y; drawCrop(); };
+$('#cropCv').onpointerup = () => { if (!sel) return; sel.on = false;
+  $('#cropOk').disabled = Math.abs(sel.x1 - sel.x0) < 20 || Math.abs(sel.y1 - sel.y0) < 20; };
+$('#cropNo').onclick = () => $('#cropDlg').close();
+$('#cropOk').onclick = () => {
+  const x = Math.min(sel.x0, sel.x1), y = Math.min(sel.y0, sel.y1), w = Math.abs(sel.x1 - sel.x0), h = Math.abs(sel.y1 - sel.y0);
+  const k = Math.min(1, 800 / Math.max(w, h)), c = document.createElement('canvas');
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext('2d').drawImage(cropImg, x, y, w, h, 0, 0, c.width, c.height);
+  let q = 0.85, d = c.toDataURL('image/jpeg', q);
+  while (d.length * 0.75 > 200000 && q > 0.3) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+  fotos.unshift(d); drawThumbs();   // vira a foto principal
+  $('#cropDlg').close();
+  $('#btnCrop').textContent = '✂️ Foto recortada ✓ (recortar outra)';
 };
 
 /* ---------- Card de identificação ---------- */

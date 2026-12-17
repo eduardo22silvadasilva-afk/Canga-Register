@@ -27,6 +27,7 @@ Pages em repositório privado exige plano pago.
 - [ ] 📷 Câmera abre a câmera traseira; 🖼️ Galeria permite várias fotos
 - [ ] Salvar cadastro; abrir o card; editar e incluir nova abordagem (histórico)
 - [ ] 📄 Preencher com print: escolha um print de consulta, confira os campos e toque em Aplicar
+  Funciona com prints de sistema ("Nome: ...") e de conversa ("Fulano, vulgo X"); dá para recortar a foto da pessoa do print
   (na 1ª vez baixa o leitor de ~5 MB; depois funciona offline e a imagem nunca sai do celular)
 - [ ] Busca por tatuagem/local; filtros (sexo, idade, bairro, período)
 - [ ] Modo avião: o app abre e salva normalmente

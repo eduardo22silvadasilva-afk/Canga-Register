@@ -74,6 +74,17 @@ const OCR = (() => {
   const titulo = v => v.toLowerCase().replace(/(^|\s)(\S)/g, (a, s, c) => s + c.toUpperCase())
     .replace(/\s(Da|De|Do|Das|Dos|E)\s/g, m => m.toLowerCase());
 
+  // Remove ruído típico de prints de celular/WhatsApp: horários, "Encaminhada", datas, barra de status.
+  function limpaChat(txt) {
+    return txt.split(/\r?\n/).map(l => l
+      .replace(/\b\d{1,2}:\d{2}\b\s*[✓✔vV/]*\s*$/g, '')          // horário no fim da linha
+      .replace(/^[\s>»→↪©@®]*encaminhad[ao]s?\b/i, '')
+      .trim())
+      .filter(l => !(/encaminhad/i.test(l) && l.length < 25))
+      .filter(l => l && !/^(\d{1,2}:\d{2}.*|hoje|ontem|mensagem|digite uma mensagem|\d{1,2} de [a-zç]+ de \d{4}|[\W\d_]{1,6})$/i.test(sa(l)))
+      .join('\n');
+  }
+
   function interpreta(txt) {
     const linhas = txt.split(/\r?\n/).map(l => l.replace(/[|_]{2,}/g, ' ').trim()).filter(Boolean);
     const out = {};
@@ -108,6 +119,18 @@ const OCR = (() => {
       });
     });
     delete out.pai;
+    // Texto livre (prints de conversa): "Fulano, vulgo 'X'", "conhecido como X"
+    const limpo = limpaChat(txt);
+    const mv = limpo.match(/(?:vulgo|vulg\.|conhecid[oa] como|apelidad[oa] de|alcunha)\s*[:\-]?\s*(?:["'“”‘’`]([^"'“”‘’`\n]{1,30})["'“”‘’`]|([^\s.,;!?\n]+(?:\s+[^\s.,;!?\n]+)?))/i);
+    if (mv) {
+      if (!out.alcunha) { const v = limpa(mv[1] || mv[2]); out.alcunha = v === v.toLowerCase() || v === v.toUpperCase() ? titulo(v) : v; }
+      if (!out.nome) {
+        const antes = limpo.slice(0, mv.index).split('\n').pop();
+        const mn = antes.match(/([A-ZÀ-Ý][a-zà-ÿ]+(?:\s+(?:d[aeo]s?\s+)?[A-ZÀ-Ý][a-zà-ÿ]+)*)\s*[,(\-–]?\s*$/);
+        if (mn) out.nome = mn[1];
+      }
+    }
+    out._texto = limpo;
     return out;
   }
 
