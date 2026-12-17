@@ -98,8 +98,9 @@ fieldset{border:1px solid var(--ln);border-radius:12px;margin:12px 0}legend{colo
   <div class="top"><h1><img src="mark.svg" alt="Canga" class="mk"><small>REGISTER</small></h1>
     <button class="ic" id="btnLock" aria-label="Bloquear">🔒</button><button class="ic" id="btnMenu" aria-label="Menu">☰</button></div>
   <div id="menu" style="display:none">
+    <button id="btnShareAll">🤝 Compartilhar todos os registros</button>
     <button id="btnExp">📤 Exportar backup</button>
-    <button id="btnImp">📥 Importar backup</button>
+    <button id="btnImp">📥 Importar / somar registros</button>
     <button id="btnInst2" hidden>📲 Instalar app</button>
     <button id="btnAviso">⚖️ Aviso LGPD</button>
     <input type="file" id="fImp" accept="application/json" hidden>
@@ -179,6 +180,7 @@ fieldset{border:1px solid var(--ln);border-radius:12px;margin:12px 0}legend{colo
 </dialog>
 
 <dialog id="dlg"><h2 id="dTit"></h2><p id="dMsg"></p>
+  <input id="dIn" type="password" autocomplete="new-password" hidden>
   <div class="row"><button class="s" id="dNo">Cancelar</button><button id="dOk">OK</button></div>
 </dialog>
 

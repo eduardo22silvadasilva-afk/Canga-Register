@@ -31,6 +31,8 @@ Pages em repositório privado exige plano pago.
   (na 1ª vez baixa o leitor de ~5 MB; depois funciona offline e a imagem nunca sai do celular)
 - [ ] Busca por tatuagem/local; filtros (sexo, idade, bairro, período)
 - [ ] Modo avião: o app abre e salva normalmente
+- [ ] ☰ > Compartilhar todos os registros: gera arquivo (com senha opcional) e abre o WhatsApp/e-mail
+- [ ] ☰ > Importar / somar registros: junta a base do colega sem apagar nada
 - [ ] Compartilhar mostra o alerta LGPD; Exportar backup gera o arquivo .json
 - [ ] Bloqueio automático após 2 min em segundo plano
 

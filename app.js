@@ -41,6 +41,7 @@ function ask(tit, msg, ok = 'OK', cancel = 'Cancelar') {
     $('#dTit').textContent = tit; $('#dMsg').textContent = msg;
     $('#dOk').textContent = ok; $('#dNo').textContent = cancel;
     $('#dNo').style.display = cancel ? '' : 'none';
+    $('#dIn').hidden = true;
     $('#dOk').onclick = () => { d.close(); res(true); };
     $('#dNo').onclick = () => { d.close(); res(false); };
     d.oncancel = e => { e.preventDefault(); if (cancel) { d.close(); res(false); } };
@@ -353,24 +354,103 @@ $('#cShare').onclick = async () => {
   } catch (_) { /* cancelado pelo usuário */ }
 };
 
-/* ---------- Backup ---------- */
+/* ---------- Backup, compartilhamento e soma de registros ---------- */
+function askSenha(tit, msg, ok) {
+  return new Promise(res => {
+    const d = $('#dlg'), i = $('#dIn');
+    $('#dTit').textContent = tit; $('#dMsg').textContent = msg;
+    $('#dOk').textContent = ok; $('#dNo').textContent = 'Cancelar'; $('#dNo').style.display = '';
+    i.value = ''; i.hidden = false; i.placeholder = 'Senha';
+    $('#dOk').onclick = () => { d.close(); res(i.value); };
+    $('#dNo').onclick = () => { d.close(); res(null); };
+    d.oncancel = e => { e.preventDefault(); d.close(); res(null); };
+    d.showModal(); i.focus();
+  });
+}
+const b64 = u => btoa(String.fromCharCode(...u)), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function chave(senha, salt) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 200000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+// Gera o arquivo com toda a base; com senha, o conteúdo vai criptografado (AES-256-GCM).
+async function gerarArquivo(senha) {
+  const dados = JSON.stringify(await all());
+  if (!senha) return { app: 'canga', v: 2, data: JSON.parse(dados) };
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const cif = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await chave(senha, salt), new TextEncoder().encode(dados));
+  return { app: 'canga', v: 2, enc: { salt: b64(salt), iv: b64(iv), data: b64(new Uint8Array(cif)) } };
+}
+function baixar(blob, nome) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const hoje = () => new Date().toLocaleDateString('sv');
+
+$('#btnShareAll').onclick = async () => {
+  const n = (await all()).length;
+  if (!n) return ask('Compartilhar', 'Não há registros para compartilhar.', 'OK', '');
+  if (!await ask('⚠️ Aviso LGPD', `Você vai enviar TODOS os ${n} registro(s), com fotos, para outra pessoa.\n\n` + LGPD.compartilhar, 'Continuar')) return;
+  const senha = await askSenha('🔒 Proteger com senha', 'Recomendado: crie uma senha para o arquivo e passe ao colega por outro canal (pessoalmente ou ligação).\nDeixe em branco para enviar sem senha.', 'Gerar arquivo');
+  if (senha === null) return;
+  const blob = new Blob([JSON.stringify(await gerarArquivo(senha))], { type: 'application/json' });
+  const nome = `canga-registros-${hoje()}${senha ? '-protegido' : ''}.json`;
+  const file = new File([blob], nome, { type: 'application/json' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Canga Register', text: `${n} registro(s) do Canga Register. Importe em ☰ > Importar / somar registros.` }); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  baixar(blob, nome);
+  ask('Compartilhar', 'O arquivo foi salvo em Downloads. Envie pelo app que preferir (WhatsApp, e-mail...).', 'OK', '');
+};
+
 $('#btnExp').onclick = async () => {
   if (!await ask('⚠️ Aviso LGPD', LGPD.exportar, 'Exportar mesmo assim')) return;
-  const b = new Blob([JSON.stringify({ app: 'canga', v: 1, data: await all() })], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(b); a.download = `canga-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  baixar(new Blob([JSON.stringify(await gerarArquivo(''))], { type: 'application/json' }), `canga-backup-${hoje()}.json`);
 };
+
+// Soma dois registros da mesma pessoa sem perder nada: campos vazios são completados,
+// histórico e fotos são unidos (sem repetir).
+function somar(a, b) {
+  const p = { ...a };
+  for (const k of CAMPOS) if (!p[k] && b[k]) p[k] = b[k];
+  const chaveOc = o => [o.data, o.local, o.fato || o.obs].join('|');
+  const oc = new Map([...(a.ocorrencias || []), ...(b.ocorrencias || [])].map(o => [chaveOc(o), o]));
+  p.ocorrencias = [...oc.values()];
+  p.fotos = [...new Set([...fotosDe(a), ...fotosDe(b)])]; delete p.foto;
+  p.atualizado = new Date().toISOString();
+  return p;
+}
+const mesmaPessoa = (a, b) => norm(a.nome) === norm(b.nome) && (
+  (a.nasc && a.nasc === b.nasc) || (a.mae && norm(a.mae) === norm(b.mae)) || (!a.nasc && !b.nasc && !a.mae && !b.mae && norm(a.alcunha) === norm(b.alcunha)));
+
 $('#btnImp').onclick = () => $('#fImp').click();
 $('#fImp').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let lista;
   try {
     const j = JSON.parse(await f.text());
-    if (j.app !== 'canga' || !Array.isArray(j.data)) throw 0;
-    if (!await ask('Importar', `Importar ${j.data.length} registro(s)? Registros com o mesmo ID serão substituídos.`, 'Importar')) return;
-    for (const p of j.data) if (p.id && p.nome) await put(p);
-    render(); ask('Importar', 'Importação concluída.', 'OK', '');
-  } catch (_) { ask('Importar', 'Arquivo inválido.', 'OK', ''); }
+    if (j.app !== 'canga') throw 0;
+    if (j.enc) {
+      const senha = await askSenha('🔒 Arquivo protegido', 'Digite a senha que o colega combinou com você.', 'Abrir');
+      if (senha === null) return;
+      try {
+        const txt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(j.enc.iv) }, await chave(senha, unb64(j.enc.salt)), unb64(j.enc.data));
+        lista = JSON.parse(new TextDecoder().decode(txt));
+      } catch (_) { return ask('Importar', 'Senha incorreta.', 'OK', ''); }
+    } else lista = j.data;
+    if (!Array.isArray(lista)) throw 0;
+  } catch (_) { return ask('Importar', 'Arquivo inválido.', 'OK', ''); }
+  lista = lista.filter(p => p && p.id && p.nome);
+  const meus = await all();
+  let novos = 0, somados = 0;
+  const plano = new Map();
+  for (const p of lista) {
+    const i = meus.findIndex(m => m.id === p.id || mesmaPessoa(m, p));
+    if (i >= 0) { if (!plano.has(meus[i].id) && !meus[i]._novo) somados++; meus[i] = somar(meus[i], p); plano.set(meus[i].id, meus[i]); }
+    else { novos++; const q = { ...p, _novo: 1 }; meus.push(q); plano.set(q.id, q); }
+  }
+  if (!await ask('📥 Somar registros', `O arquivo tem ${lista.length} registro(s):\n\n• ${novos} pessoa(s) nova(s) serão adicionadas\n• ${somados} já existem aqui e serão completadas (histórico e fotos somados)\n\nNenhum registro seu será apagado.`, 'Importar')) return;
+  for (const p of plano.values()) { delete p._novo; await put(p); }
+  render(); ask('Importar', `Pronto: ${novos} adicionado(s) e ${somados} completado(s).`, 'OK', '');
 };
 
 /* ---------- Instalação (PWA) ---------- */
