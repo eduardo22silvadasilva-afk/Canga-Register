@@ -77,6 +77,10 @@ select{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid 
 #btnPrint{margin-bottom:6px}
 #cropDlg{width:560px;max-height:94vh}#cropCv{width:100%;touch-action:none;background:#000;border-radius:8px;display:block}
 #inst{max-width:290px;margin:8px auto}
+#relDlg{width:560px;max-height:94vh}#relImg{width:100%;max-height:48vh;object-fit:contain;border-radius:8px;display:block;background:#000;margin-bottom:6px}
+#relOp{display:flex;flex-wrap:wrap;gap:2px 14px}#relOp>label{font-size:.9em;color:inherit;display:flex;align-items:center;gap:6px;min-height:34px}#relOp b{font-weight:400}#relOp input{width:20px;height:20px;margin:0;accent-color:#a9acaf}#relOp .row{flex:1 0 100%}
+#relTxt{white-space:pre-wrap;font-size:.75em;max-height:200px;overflow:auto;background:#0b0c0d;padding:8px;border-radius:8px}
+#relDlg .row button{font-size:.75em;padding:6px}
 fieldset{border:1px solid var(--ln);border-radius:12px;margin:12px 0}legend{color:var(--ac);padding:0 6px}
 </style>
 </head>
@@ -178,6 +182,24 @@ fieldset{border:1px solid var(--ln);border-radius:12px;margin:12px 0}legend{colo
   <p class="mu">Arraste o dedo sobre a foto da pessoa para marcar o recorte.</p>
   <canvas id="cropCv"></canvas>
   <div class="row"><button class="s" id="cropNo">Cancelar</button><button id="cropOk" disabled>Usar recorte</button></div>
+</dialog>
+
+<dialog id="relDlg">
+  <h2>📤 Relatório do cadastro</h2>
+  <img id="relImg" alt="Prévia da ficha">
+  <div id="relOp">
+    <label><input type="checkbox" id="rFoto" checked> Foto principal</label>
+    <label id="rMaisL"><input type="checkbox" id="rMais"> <span>Outras fotos (<b id="rMaisN"></b>)</span></label>
+    <label><input type="checkbox" id="rEnd" checked> Endereço</label>
+    <label><input type="checkbox" id="rTat" checked> Tatuagens</label>
+    <label><input type="checkbox" id="rReg" checked> Nº registro prisional</label>
+    <label><input type="checkbox" id="rObs" checked> Anotações do histórico</label>
+    <div class="row"><div><label>Histórico</label><select id="rHist"><option value="3">Últimas 3</option><option value="99">Todas</option><option value="0">Não incluir</option></select></div>
+      <div><label>Texto</label><select id="rFmt"><option value="wa">WhatsApp (negrito)</option><option value="tx">Simples</option></select></div></div>
+  </div>
+  <details><summary>Ver texto</summary><pre id="relTxt"></pre></details>
+  <button id="relSend"><span>📤</span>Enviar ficha + texto</button>
+  <div class="row"><button class="s" id="relNo">Fechar</button><button class="s" id="relCopy">📋 Copiar texto</button><button class="s" id="relSave">💾 Salvar imagem</button></div>
 </dialog>
 
 <dialog id="dlg"><h2 id="dTit"></h2><p id="dMsg"></p>

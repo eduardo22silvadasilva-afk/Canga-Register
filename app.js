@@ -338,19 +338,145 @@ $('#cDel').onclick = async () => {
     await del(cur.id); render(); show('vList');
   }
 };
-$('#cShare').onclick = async () => {
-  if (!await ask('⚠️ Aviso LGPD', LGPD.compartilhar, 'Compartilhar mesmo assim')) return;
-  const p = cur;
-  const txt = [`${p.nome}${p.alcunha ? ' (' + p.alcunha + ')' : ''}`, p.nasc && 'Nasc.: ' + dBR(p.nasc), p.idade && 'Idade: ' + p.idade, p.mae && 'Mãe: ' + p.mae, p.sexo && 'Sexo: ' + p.sexo, [p.end, p.bairro, p.cidade].filter(Boolean).join(' – '), p.tat && 'Tatuagens: ' + p.tat, p.regPris && 'Reg. prisional: ' + p.regPris]
-    .filter(Boolean).join('\n');
-  const data = { title: p.nome, text: txt };
-  if (fotosDe(p)[0]) {
-    const file = new File([await (await fetch(fotosDe(p)[0])).blob()], 'foto.jpg', { type: 'image/jpeg' });
-    if (navigator.canShare?.({ files: [file] })) data.files = [file];
+/* ---------- Relatório do cadastro (ficha em imagem + texto) ---------- */
+const SEXO = { M: 'Masculino', F: 'Feminino' };
+const agora = () => new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+const idadeTxt = p => { const i = idadeDe(p); return i != null && !isNaN(i) ? i + ' anos' : ''; };
+function relOpc() {
+  return { foto: $('#rFoto').checked, mais: $('#rMais').checked, end: $('#rEnd').checked, tat: $('#rTat').checked,
+    reg: $('#rReg').checked, obs: $('#rObs').checked, hist: +$('#rHist').value, wa: $('#rFmt').value === 'wa' };
+}
+function relDados(p, o) {
+  const oc = [...(p.ocorrencias || [])].sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+  return {
+    campos: [['Nascimento', p.nasc ? `${dBR(p.nasc)} (${idadeTxt(p)})` : ''], ['Idade', !p.nasc && idadeTxt(p)], ['Mãe', p.mae],
+      ['Sexo', SEXO[p.sexo]], ['Reg. prisional', o.reg && p.regPris]].filter(x => x[1]),
+    longos: [['Endereço', o.end && [p.end, p.bairro, p.cidade].filter(Boolean).join(' – ')], ['Tatuagens', o.tat && p.tat]].filter(x => x[1]),
+    oc: oc.slice(0, o.hist), total: oc.length
+  };
+}
+function relTexto(p, o) {
+  const d = relDados(p, o), b = s => o.wa ? `*${s}*` : s, it = s => o.wa ? `_${s}_` : s, L = '━━━━━━━━━━━━━━';
+  const t = [b('🪪 FICHA DE IDENTIFICAÇÃO'), L, `${b('Nome:')} ${p.nome.toUpperCase()}`];
+  if (p.alcunha) t.push(`${b('Vulgo:')} ${p.alcunha}`);
+  [...d.campos, ...d.longos].forEach(([k, v]) => t.push(`${b(k + ':')} ${v}`));
+  if (o.hist && d.total) {
+    t.push('', b(`📋 HISTÓRICO (${d.oc.length < d.total ? `${d.oc.length} de ${d.total}` : d.total})`));
+    d.oc.forEach(x => {
+      t.push(`• ${dBR(x.data) || 's/ data'}${x.local ? ' – ' + x.local : ''}`);
+      const f = x.fato || x.obs; if (o.obs && f) t.push('   ' + f.replace(/\s*\n\s*/g, ' '));
+    });
   }
+  t.push(L, it(`Gerado em ${agora()} · Canga Register`), it('⚠️ USO RESTRITO – dados pessoais protegidos (LGPD). Não repassar a terceiros.'));
+  return t.join('\n');
+}
+const loadImg = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+function wrap(g, txt, w) {
+  const out = [];
+  String(txt).split('\n').forEach(par => {
+    let ln = '';
+    par.split(/\s+/).forEach(wd => {
+      const t = ln ? ln + ' ' + wd : wd;
+      if (g.measureText(t).width <= w || !ln) ln = t; else { out.push(ln); ln = wd; }
+    });
+    out.push(ln);
+  });
+  return out;
+}
+async function relImagem(p, o) {
+  try { await document.fonts.load('40px Stencil'); } catch (_) {}
+  const W = 1080, M = 48, d = relDados(p, o), c = document.createElement('canvas'); c.width = W; c.height = 6000;
+  const g = c.getContext('2d'), ST = 'Stencil,Impact,sans-serif', SS = 'system-ui,Arial,sans-serif';
+  const font = (px, f = SS, w = '') => g.font = `${w} ${px}px ${f}`;
+  g.fillStyle = '#f3f2ee'; g.fillRect(0, 0, W, c.height);
+  // cabeçalho
+  g.fillStyle = '#1c1f22'; g.fillRect(0, 0, W, 132);
+  g.strokeStyle = '#ffffff70'; g.lineWidth = 3; g.setLineDash([14, 9]); g.strokeRect(12, 12, W - 24, 108); g.setLineDash([]);
+  g.fillStyle = '#fff'; font(54, ST); g.textBaseline = 'middle'; g.fillText('FICHA DE IDENTIFICAÇÃO', M, 58);
+  font(24, SS); g.fillStyle = '#b9bdc1'; g.fillText('CANGA REGISTER', M, 102);
+  g.textAlign = 'right'; g.fillText(agora(), W - M, 102); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  let y = 172, xR = M, yFoto = y;
+  const img = o.foto && fotosDe(p)[0] ? await loadImg(fotosDe(p)[0]) : null;
+  if (img) { // foto 3x4, recortada pelo centro (levemente puxada para cima, onde fica o rosto)
+    const fw = 400, fh = 520, r = Math.max(fw / img.width, fh / img.height), sw = fw / r, sh = fh / r;
+    const sx = (img.width - sw) / 2, sy = Math.max(0, (img.height - sh) * 0.3);
+    g.drawImage(img, sx, sy, sw, sh, M, y, fw, fh);
+    g.strokeStyle = '#1c1f22'; g.lineWidth = 6; g.strokeRect(M, y, fw, fh);
+    xR = M + fw + 36; yFoto = y + fh;
+  }
+  const wR = W - M - xR;
+  // nome e vulgo
+  g.fillStyle = '#111'; font(52, ST);
+  wrap(g, p.nome.toUpperCase(), wR).forEach(l => { y += 54; g.fillText(l, xR, y); });
+  if (p.alcunha) { y += 46; font(34, SS, 'bold'); g.fillStyle = '#9a1c1c'; wrap(g, `"${p.alcunha}"`, wR).forEach((l, i) => { if (i) y += 40; g.fillText(l, xR, y); }); }
+  y += 26;
+  const campo = (k, v, x, w) => {
+    y += 30; font(22, SS, 'bold'); g.fillStyle = '#6b6f74'; g.fillText(k.toUpperCase(), x, y);
+    font(32, SS); g.fillStyle = '#111';
+    wrap(g, v, w).forEach(l => { y += 40; g.fillText(l, x, y); }); y += 12;
+  };
+  d.campos.forEach(([k, v]) => campo(k, v, xR, wR));
+  y = Math.max(y, yFoto) + 10;
+  d.longos.forEach(([k, v]) => campo(k, v, M, W - 2 * M));
+  // histórico
+  if (o.hist && d.total) {
+    y += 30; g.fillStyle = '#1c1f22'; g.fillRect(M, y, W - 2 * M, 52);
+    font(30, ST); g.fillStyle = '#fff'; g.textBaseline = 'middle';
+    g.fillText(`HISTÓRICO  (${d.oc.length < d.total ? `${d.oc.length} de ${d.total}` : d.total})`, M + 18, y + 27);
+    g.textBaseline = 'alphabetic'; y += 52;
+    d.oc.forEach((x, i) => {
+      y += 44; font(30, SS, 'bold'); g.fillStyle = '#111';
+      const cab = `${dBR(x.data) || 's/ data'}${x.local ? '  ·  ' + x.local : ''}`;
+      wrap(g, cab, W - 2 * M - 20).forEach((l, j) => { if (j) y += 38; g.fillText(l, M + 18, y); });
+      const f = x.fato || x.obs;
+      if (o.obs && f) { font(28, SS); g.fillStyle = '#3a3d41'; wrap(g, f, W - 2 * M - 20).forEach(l => { y += 38; g.fillText(l, M + 18, y); }); }
+      y += 18; g.strokeStyle = '#c9c7c0'; g.lineWidth = 2; g.beginPath(); g.moveTo(M, y); g.lineTo(W - M, y); g.stroke();
+    });
+  }
+  // rodapé de restrição
+  y += 40; g.fillStyle = '#8f1d1d'; g.fillRect(0, y, W, 96);
+  g.fillStyle = '#fff'; font(28, ST); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('USO RESTRITO  •  DADOS PESSOAIS (LGPD)  •  NÃO REPASSAR', W / 2, y + 48);
+  y += 96;
+  const out = document.createElement('canvas'); out.width = W; out.height = y;
+  out.getContext('2d').drawImage(c, 0, 0);
+  return out;
+}
+const toBlob = cv => new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.88));
+const nomeArq = p => 'ficha-' + norm(p.nome).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '.jpg';
+let rel = null; // { txt, blob }
+async function relAtualiza() {
+  const p = cur, o = relOpc();
+  rel = { txt: relTexto(p, o) };
+  $('#relTxt').textContent = rel.txt;
+  rel.blob = await toBlob(await relImagem(p, o));
+  const u = $('#relImg').src; $('#relImg').src = URL.createObjectURL(rel.blob); if (u.startsWith('blob:')) URL.revokeObjectURL(u);
+}
+$('#relOp').onchange = relAtualiza;
+$('#cShare').onclick = async () => {
+  if (!await ask('⚠️ Aviso LGPD', LGPD.compartilhar, 'Continuar')) return;
+  const n = fotosDe(cur).length;
+  $('#rFoto').checked = !!n; $('#rFoto').disabled = !n; $('#rMais').checked = false;
+  $('#rMaisL').style.display = n < 2 ? 'none' : ''; $('#rMaisN').textContent = n - 1;
+  $('#rHist').value = (cur.ocorrencias || []).length > 3 ? '3' : '99';
+  $('#relImg').removeAttribute('src');
+  $('#relDlg').showModal(); relAtualiza();
+};
+$('#relNo').onclick = () => $('#relDlg').close();
+function baixa(blob, nome) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+async function copia(txt) { try { await navigator.clipboard.writeText(txt); return true; } catch (_) { return false; } }
+$('#relCopy').onclick = async () => ask('Texto', await copia(rel.txt) ? 'Texto copiado. Cole na conversa do app que preferir.' : 'Não foi possível copiar. Abra "Ver texto" e copie manualmente.', 'OK', '');
+$('#relSave').onclick = () => baixa(rel.blob, nomeArq(cur));
+$('#relSend').onclick = async () => {
+  if (!rel?.blob) return;
+  const files = [new File([rel.blob], nomeArq(cur), { type: 'image/jpeg' })];
+  if (relOpc().mais) for (const [i, f] of fotosDe(cur).slice(1).entries())
+    files.push(new File([await (await fetch(f)).blob()], `foto-${i + 2}.jpg`, { type: 'image/jpeg' }));
   try {
-    if (navigator.share) await navigator.share(data);
-    else { await navigator.clipboard.writeText(txt); ask('Copiado', 'Dados copiados para a área de transferência.', 'OK', ''); }
+    if (navigator.canShare?.({ files })) await navigator.share({ files, title: cur.nome, text: rel.txt });
+    else if (navigator.share) { await navigator.share({ title: cur.nome, text: rel.txt }); }
+    else { files.forEach(f => baixa(f, f.name)); const ok = await copia(rel.txt);
+      ask('Relatório', `A ficha foi salva em Downloads${ok ? ' e o texto foi copiado' : ''}. Envie pelo app que preferir.`, 'OK', ''); }
   } catch (_) { /* cancelado pelo usuário */ }
 };
 
