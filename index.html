@@ -9,6 +9,7 @@
 <link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
 @font-face{font-family:Stencil;src:url(stencil.woff2) format('woff2');font-display:swap}
+[hidden]{display:none!important}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--bg:#141618;--sf:#23262a;--ln:#3b3f45;--tx:#e9ebed;--mu:#9aa0a6;--ac:#eceeef;--dg:#dc2626;
  --camo:url(camo.svg);--stitch:2px dashed rgba(236,238,239,.55)}
@@ -81,10 +82,21 @@ select{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid 
 #relOp{display:flex;flex-wrap:wrap;gap:2px 14px}#relOp>label{font-size:.9em;color:inherit;display:flex;align-items:center;gap:6px;min-height:34px}#relOp b{font-weight:400}#relOp input{width:20px;height:20px;margin:0;accent-color:#a9acaf}#relOp .row{flex:1 0 100%}
 #relTxt{white-space:pre-wrap;font-size:.75em;max-height:200px;overflow:auto;background:#0b0c0d;padding:8px;border-radius:8px}
 #relDlg .row button{font-size:.75em;padding:6px}
+#vInst.on{min-height:100vh;padding-top:3vh;background:radial-gradient(#141618d9,#141618),var(--camo)}.ct{text-align:center}
+.passos{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:12px 12px 12px 34px;line-height:1.5}.passos:empty{display:none}.passos li{margin:6px 0}
 fieldset{border:1px solid var(--ln);border-radius:12px;margin:12px 0}legend{color:var(--ac);padding:0 6px}
 </style>
 </head>
 <body>
+
+<section id="vInst" class="v">
+  <img class="logo" src="logo.svg" alt="Canga Register">
+  <h2 class="ct">Instale o app no seu celular</h2>
+  <p class="mu ct">Fica com ícone na tela inicial, abre em tela cheia e funciona sem internet.</p>
+  <button id="btnInstGo">📲 Instalar agora</button>
+  <ol id="instPassos" class="passos"></ol>
+  <button class="s" id="btnInstSkip">Continuar no navegador</button>
+</section>
 
 <section id="vLock" class="v">
   <img class="logo" src="logo.svg" alt="Canga Register">

@@ -586,18 +586,36 @@ const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const android = /android/i.test(navigator.userAgent);
 if (!instalado()) { $('#inst').hidden = false; $('#btnInst2').hidden = false; }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEvt = e; });
+const PASSOS = ios
+  ? ['Abra este link no <b>Safari</b> (se abriu pelo WhatsApp, toque em ⋯ e "Abrir no Safari")',
+     'Toque em <b>Compartilhar</b> (quadrado com a seta ⬆️) na barra de baixo',
+     'Role e toque em <b>Adicionar à Tela de Início</b>', 'Toque em <b>Adicionar</b> e abra o app pelo ícone']
+  : android
+  ? ['Abra este link no <b>Chrome</b> (se abriu pelo WhatsApp, toque em ⋮ e "Abrir no Chrome")',
+     'Toque no menu <b>⋮</b> no canto superior direito', 'Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>',
+     'Confirme em <b>Instalar</b> e abra o app pelo ícone']
+  : ['No computador: clique no ícone de instalar na barra de endereço ou no menu ⋮ > "Instalar Canga Register"',
+     'Para usar no celular, abra este mesmo link no Chrome (Android) ou no Safari (iPhone)'];
+const mostraPassos = () => { $('#instPassos').innerHTML = PASSOS.map(p => `<li>${p}</li>`).join(''); };
 async function instalar() {
   if (instEvt) {
     instEvt.prompt(); const r = await instEvt.userChoice; instEvt = null;
-    if (r.outcome === 'accepted') { $('#inst').hidden = true; $('#btnInst2').hidden = true; }
+    if (r.outcome === 'accepted') { $('#inst').hidden = true; $('#btnInst2').hidden = true; $('#btnInstGo').textContent = '✅ Instalado! Abra pelo ícone na tela inicial'; }
     return;
   }
-  // Navegador não ofereceu a instalação automática: mostra o passo a passo.
-  ask('📲 Instalar app', ios
-    ? 'No iPhone, abra este link no Safari e:\n\n1. Toque em Compartilhar (quadrado com a seta ⬆️)\n2. Role e toque em "Adicionar à Tela de Início"\n3. Toque em "Adicionar"'
-    : android
-    ? 'No Chrome do Android:\n\n1. Toque no menu ⋮ (canto superior direito)\n2. Toque em "Instalar app" ou "Adicionar à tela inicial"\n3. Confirme em "Instalar"\n\nSe abriu pelo WhatsApp, toque em ⋮ e em "Abrir no Chrome" antes.'
-    : 'No computador (Chrome ou Edge): clique no ícone de instalar na barra de endereço (monitor com seta) ou no menu ⋮ > "Instalar Canga Register".\n\nPara usar no celular, abra este mesmo link no celular.', 'OK', '');
+  if ($('#vInst').classList.contains('on')) return mostraPassos();
+  ask('📲 Instalar app', PASSOS.map((p, i) => `${i + 1}. ${p.replace(/<[^>]+>/g, '')}`).join('\n'), 'OK', '');
+}
+$('#btnInstGo').onclick = instalar;
+// Tela de instalação: aparece ao abrir pelo navegador até o app ser instalado
+// (ou até o usuário escolher continuar no navegador).
+function telaInstalar() {
+  return new Promise(res => {
+    if (instalado() || localStorage.instSkip) return res();
+    if (ios) { $('#btnInstGo').hidden = true; mostraPassos(); }
+    show('vInst');
+    $('#btnInstSkip').onclick = () => { localStorage.instSkip = '1'; res(); };
+  });
 }
 $('#btnInst').onclick = $('#btnInst2').onclick = instalar;
 window.addEventListener('appinstalled', () => { $('#inst').hidden = true; $('#btnInst2').hidden = true; });
@@ -607,6 +625,7 @@ window.addEventListener('appinstalled', () => { $('#inst').hidden = true; $('#bt
   db = await openDB();
   navigator.storage?.persist?.();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  await telaInstalar();
   // TERMOS_V sobe quando os termos mudam: quem aceitou uma versão anterior lê e aceita de novo.
   if (localStorage.lgpdV !== TERMOS_V) {
     await ask(localStorage.lgpdOk ? 'Termos de uso atualizados' : 'Termos de uso (LGPD)', LGPD.inicio, 'Li e concordo', '');
