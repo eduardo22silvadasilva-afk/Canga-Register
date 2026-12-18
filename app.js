@@ -587,15 +587,17 @@ const android = /android/i.test(navigator.userAgent);
 if (!instalado()) { $('#inst').hidden = false; $('#btnInst2').hidden = false; }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEvt = e; });
 const PASSOS = ios
-  ? ['Abra este link no <b>Safari</b> (se abriu pelo WhatsApp, toque em ⋯ e "Abrir no Safari")',
-     'Toque em <b>Compartilhar</b> (quadrado com a seta ⬆️) na barra de baixo',
-     'Role e toque em <b>Adicionar à Tela de Início</b>', 'Toque em <b>Adicionar</b> e abra o app pelo ícone']
+  ? ['Use o <b>Safari</b>. Se abriu pelo WhatsApp, toque em <b>⋯</b> › <b>Abrir no Safari</b>.',
+     'Toque em <b>Compartilhar ⬆️</b>, na barra de baixo.',
+     'Toque em <b>Adicionar à Tela de Início</b>.',
+     'Toque em <b>Adicionar</b>. Pronto: abra pelo ícone <b>CANGA</b>.']
   : android
-  ? ['Abra este link no <b>Chrome</b> (se abriu pelo WhatsApp, toque em ⋮ e "Abrir no Chrome")',
-     'Toque no menu <b>⋮</b> no canto superior direito', 'Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>',
-     'Confirme em <b>Instalar</b> e abra o app pelo ícone']
-  : ['No computador: clique no ícone de instalar na barra de endereço ou no menu ⋮ > "Instalar Canga Register"',
-     'Para usar no celular, abra este mesmo link no Chrome (Android) ou no Safari (iPhone)'];
+  ? ['Use o <b>Chrome</b>. Se abriu pelo WhatsApp, toque em <b>⋮</b> › <b>Abrir no Chrome</b>.',
+     'Toque em <b>⋮</b>, no canto de cima.',
+     'Toque em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).',
+     'Toque em <b>Instalar</b>. Pronto: abra pelo ícone <b>CANGA</b>.']
+  : ['No computador: clique em <b>Instalar</b> na barra de endereço (ou ⋮ › <b>Instalar Canga Register</b>).',
+     'Para o celular: abra este link no <b>Chrome</b> (Android) ou no <b>Safari</b> (iPhone).'];
 const mostraPassos = () => { $('#instPassos').innerHTML = PASSOS.map(p => `<li>${p}</li>`).join(''); };
 async function instalar() {
   if (instEvt) {
